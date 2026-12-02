@@ -1,0 +1,1710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NesaGrow - Digital Learning & Referral Platform</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- QR Code Generator -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- Firebase Compat SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      overscroll-behavior-x: none;
+    }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      border: 1px solid #e2e8f0;
+    }
+    .tab-active {
+      background-color: #1e293b;
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navigation Bar (NO PUBLIC ADMIN BUTTON) -->
+  <header class="bg-slate-900 text-white sticky top-0 z-40 shadow-md">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5 cursor-pointer" onclick="requestAppExit()">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center font-extrabold text-slate-900 text-lg shadow">
+          N
+        </div>
+        <div>
+          <h1 id="brandTitleDisplay" class="font-extrabold text-lg tracking-tight leading-none">NesaGrow</h1>
+          <p id="brandTaglineDisplay" class="text-[11px] text-slate-400 mt-0.5">Skill Courses & Partner Network</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="adminBadgeHeader" class="hidden text-[11px] bg-amber-500/20 border border-amber-400/40 text-amber-300 font-bold px-2.5 py-1 rounded-lg">
+          Admin Mode
+        </span>
+        <button id="headerLogoutBtn" onclick="logoutUser()" class="hidden text-xs bg-rose-600 hover:bg-rose-700 text-white font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1 transition">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+          <span>Logout</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Global Notification Toast -->
+  <div id="toastBox" class="fixed bottom-5 right-5 z-50 hidden max-w-sm bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl border border-slate-700 text-sm flex items-center gap-2.5">
+    <i data-lucide="info" class="w-5 h-5 text-emerald-400 shrink-0"></i>
+    <span id="toastMsg">Notification</span>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- EXIT CONFIRMATION POPUP (PREVENT ACCIDENTAL BACK) -->
+  <!-- ========================================== -->
+  <div id="exitConfirmModal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 text-center space-y-4">
+      <div class="w-12 h-12 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto">
+        <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+      </div>
+      <div>
+        <h3 class="text-lg font-extrabold text-slate-900">क्या आप बाहर निकलना चाहते हैं?</h3>
+        <p class="text-xs text-slate-500 mt-1">
+          Do you want to exit the website? Any unsaved form data will be closed.
+        </p>
+      </div>
+      <div class="grid grid-cols-2 gap-3 pt-1">
+        <button type="button" onclick="cancelAppExit()" class="py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl text-xs transition">
+          Stay on Page
+        </button>
+        <button type="button" onclick="confirmAppExit()" class="py-2.5 px-4 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs shadow transition">
+          Yes, Exit
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN CONTAINER -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6">
+
+    <!-- ========================================== -->
+    <!-- SECTION 1: CUSTOMER AUTH (LOGIN & SIGNUP)  -->
+    <!-- ========================================== -->
+    <section id="authSection" class="max-w-md mx-auto mt-4">
+      <div class="glass-card rounded-2xl shadow-xl overflow-hidden">
+        <!-- Auth Tabs -->
+        <div class="grid grid-cols-2 bg-slate-100 p-1.5 gap-1.5">
+          <button id="tabLoginBtn" onclick="switchAuthTab('login')" class="py-2.5 rounded-xl text-sm font-bold transition tab-active">
+            Member Login
+          </button>
+          <button id="tabSignupBtn" onclick="switchAuthTab('signup')" class="py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:text-slate-900 transition">
+            New Registration
+          </button>
+        </div>
+
+        <!-- LOGIN FORM -->
+        <form id="loginForm" onsubmit="handleLogin(event)" class="p-6 space-y-4">
+          <div>
+            <h2 class="text-xl font-bold text-slate-900">Welcome Back</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Login with your registered 10-digit mobile number or Email.</p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Mobile Number or Email ID</label>
+            <input type="text" id="loginIdentifier" required placeholder="e.g. 9876543210 or name@gmail.com"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Password</label>
+            <input type="password" id="loginPassword" required placeholder="Enter your password"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
+          </div>
+
+          <button type="submit" id="loginSubmitBtn" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-sm shadow-md transition flex items-center justify-center gap-2">
+            <span>Login to Dashboard</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </form>
+
+        <!-- SIGNUP FORM -->
+        <form id="signupForm" onsubmit="initiateSignup(event)" class="p-6 space-y-3.5 hidden">
+          <div>
+            <h2 class="text-xl font-bold text-slate-900">Create Partner Account</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Valid sponsor invite code is mandatory for registration.</p>
+          </div>
+
+          <div id="redirectNotice" class="hidden bg-amber-50 border border-amber-200 text-amber-800 text-xs p-3 rounded-xl font-medium">
+            Account not found! Please complete new registration below (your details have been auto-filled).
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Sponsor Invite Code <span class="text-rose-500">*</span></label>
+            <input type="text" id="regInviteCode" required placeholder="Enter Invite Code"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm uppercase font-semibold focus:ring-2 focus:ring-emerald-500 outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Full Name <span class="text-rose-500">*</span></label>
+            <input type="text" id="regName" required placeholder="Enter your full name"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">10-Digit Mobile Number <span class="text-rose-500">*</span></label>
+            <input type="tel" id="regMobile" required maxlength="10" pattern="[6-9][0-9]{9}" placeholder="10-digit Indian mobile number"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Email Address (For OTP & Course Access) <span class="text-rose-500">*</span></label>
+            <input type="email" id="regEmail" required placeholder="example@gmail.com"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Create Strong Password <span class="text-rose-500">*</span></label>
+            <input type="password" id="regPassword" required minlength="6" placeholder="Minimum 6 characters"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
+          </div>
+
+          <button type="submit" id="signupSubmitBtn" class="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-sm shadow-md transition flex items-center justify-center gap-2">
+            <span>Proceed & Verify</span>
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+        </form>
+
+        <!-- OTP VERIFICATION STEP -->
+        <div id="otpVerifyBox" class="p-6 space-y-4 hidden">
+          <div class="text-center">
+            <div class="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-2">
+              <i data-lucide="mail-check" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900">Verify Your Email</h3>
+            <p class="text-xs text-slate-500 mt-1">We sent a 6-digit OTP to <strong id="otpTargetEmail" class="text-slate-800"></strong></p>
+          </div>
+
+          <div>
+            <input type="text" id="userEnteredOtp" maxlength="6" placeholder="Enter 6-Digit OTP"
+              class="w-full text-center tracking-[0.4em] font-extrabold text-xl py-3 rounded-xl border-2 border-slate-300 focus:border-emerald-500 outline-none" />
+          </div>
+
+          <button type="button" onclick="verifyOtpAndCompleteSignup()" id="verifyOtpBtn" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-sm shadow-md transition">
+            Verify OTP & Create Account
+          </button>
+
+          <button type="button" onclick="cancelOtpStep()" class="w-full py-2 text-xs text-slate-500 hover:text-slate-800 font-semibold">
+            ← Edit Registration Details
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- SECTION 2: CUSTOMER DASHBOARD              -->
+    <!-- ========================================== -->
+    <section id="dashboardSection" class="hidden space-y-6">
+      <div class="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-white rounded-2xl p-5 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 id="dashUserName" class="text-xl font-extrabold">Partner Name</h2>
+            <span id="dashStatusBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
+              Pending Activation
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 mt-1">
+            Mobile: <span id="dashUserMobile" class="text-slate-200 font-medium"></span> | 
+            Upline: <span id="dashUplineCode" class="text-slate-200 font-medium"></span>
+          </p>
+        </div>
+
+        <div class="bg-slate-800/80 border border-slate-700 px-4 py-2.5 rounded-xl flex items-center justify-between sm:justify-end gap-3">
+          <div>
+            <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Your Invite Code</p>
+            <p id="dashMyInviteCode" class="text-base font-extrabold text-emerald-400 tracking-wider">NESA000</p>
+          </div>
+          <button onclick="copyInviteCode()" class="p-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-white transition" title="Copy Invite Code">
+            <i data-lucide="copy" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Dashboard Navigation Tabs -->
+      <div class="flex gap-2 overflow-x-auto pb-1">
+        <button onclick="switchDashTab('courses')" id="dTabCourses" class="px-4 py-2 rounded-xl text-xs font-bold tab-active shrink-0 flex items-center gap-1.5">
+          <i data-lucide="book-open" class="w-4 h-4"></i> Digital Courses & Plans
+        </button>
+        <button onclick="switchDashTab('team')" id="dTabTeam" class="px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 shrink-0 flex items-center gap-1.5">
+          <i data-lucide="users" class="w-4 h-4"></i> My Network & Upline
+        </button>
+        <button onclick="switchDashTab('ledger')" id="dTabLedger" class="px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 shrink-0 flex items-center gap-1.5">
+          <i data-lucide="indian-rupee" class="w-4 h-4"></i> Commission Ledger
+        </button>
+      </div>
+
+      <!-- TAB 1: DIGITAL COURSES -->
+      <div id="dashCoursesView" class="space-y-4">
+        <div class="bg-blue-50 border border-blue-200 rounded-xl p-3.5 text-xs text-blue-900 flex items-start gap-2.5">
+          <i data-lucide="info" class="w-4 h-4 text-blue-600 shrink-0 mt-0.5"></i>
+          <div id="commissionRuleBanner">
+            <strong>Activation & Referral Rule:</strong> Purchase any Digital Skill Course below to activate your account and unlock affiliate commissions.
+          </div>
+        </div>
+
+        <div id="packagesGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- TAB 2: MY NETWORK -->
+      <div id="dashTeamView" class="hidden space-y-4">
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div class="glass-card p-4 rounded-xl">
+            <p class="text-xs text-slate-500 font-semibold">Direct Referrals (L1)</p>
+            <p id="statL1Count" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+          </div>
+          <div class="glass-card p-4 rounded-xl">
+            <p class="text-xs text-slate-500 font-semibold">Second Level (L2)</p>
+            <p id="statL2Count" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+          </div>
+          <div class="glass-card p-4 rounded-xl col-span-2 sm:col-span-1">
+            <p class="text-xs text-slate-500 font-semibold">Your Sponsor Code</p>
+            <p id="statSponsorInfo" class="text-base font-extrabold text-emerald-600 mt-1.5">-</p>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-5">
+          <h3 class="font-bold text-sm text-slate-900 mb-3">Direct Team Members (Level 1)</h3>
+          <div id="teamListContainer" class="divide-y divide-slate-100 text-sm">
+            <p class="text-xs text-slate-400 py-4 text-center">No direct referrals yet. Share your invite code!</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: COMMISSION LEDGER -->
+      <div id="dashLedgerView" class="hidden space-y-4">
+        <div class="grid grid-cols-3 gap-3">
+          <div class="glass-card p-4 rounded-xl">
+            <p class="text-[11px] text-slate-500 font-bold">Total Earned</p>
+            <p id="ledgerTotalEarned" class="text-xl font-extrabold text-slate-900 mt-1">₹0</p>
+          </div>
+          <div class="glass-card p-4 rounded-xl">
+            <p class="text-[11px] text-amber-600 font-bold">Pending Payout</p>
+            <p id="ledgerPendingAmt" class="text-xl font-extrabold text-amber-600 mt-1">₹0</p>
+          </div>
+          <div class="glass-card p-4 rounded-xl">
+            <p class="text-[11px] text-emerald-600 font-bold">Paid Out</p>
+            <p id="ledgerPaidAmt" class="text-xl font-extrabold text-emerald-600 mt-1">₹0</p>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-5">
+          <h3 class="font-bold text-sm text-slate-900 mb-3">Commission & Payout History</h3>
+          <div id="ledgerListContainer" class="divide-y divide-slate-100 text-xs">
+            <p class="text-slate-400 py-4 text-center">No commission records found yet.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- SECTION 3: UPI QR PAYMENT MODAL            -->
+    <!-- ========================================== -->
+    <div id="paymentModal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+      <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 relative max-h-[92vh] overflow-y-auto">
+        <button onclick="closePaymentModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-700">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+
+        <div class="text-center">
+          <span class="bg-emerald-100 text-emerald-800 text-[11px] font-bold px-3 py-1 rounded-full">Scan & Pay via Any UPI App</span>
+          <h3 id="payModalTitle" class="text-lg font-extrabold text-slate-900 mt-2">Course Bundle</h3>
+          <p class="text-2xl font-black text-emerald-600 mt-0.5">₹<span id="payModalAmount">499</span></p>
+        </div>
+
+        <div class="bg-amber-50 border border-amber-200 rounded-xl py-2 px-3 text-center">
+          <p class="text-xs font-bold text-amber-800">
+            Session Expires In: <span id="payTimerDisplay" class="font-mono text-sm text-rose-600">05:00</span>
+          </p>
+        </div>
+
+        <div id="qrWrapper" class="flex flex-col items-center justify-center bg-slate-50 border border-slate-200 rounded-2xl p-4">
+          <div id="upiQrBox" class="bg-white p-2.5 rounded-xl shadow-sm"></div>
+          <p class="text-[11px] text-slate-500 mt-2 font-medium">UPI ID: <strong id="displayMerchantUpi" class="text-slate-800"></strong></p>
+          <p class="text-[11px] text-blue-700 font-semibold mt-0.5">Remark: <span id="displayPayRemark"></span></p>
+        </div>
+
+        <div id="qrExpiredBox" class="hidden text-center py-6 space-y-3 bg-rose-50 rounded-xl border border-rose-200">
+          <p class="text-sm font-bold text-rose-700">QR Session Timed Out!</p>
+          <button type="button" onclick="retryQrSession()" class="px-4 py-2 bg-rose-600 text-white text-xs font-bold rounded-lg">
+            Generate Fresh QR Code
+          </button>
+        </div>
+
+        <form id="utrSubmitForm" onsubmit="submitPaymentProof(event)" class="space-y-3 pt-1">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">12-Digit UPI UTR / Reference Number <span class="text-rose-500">*</span></label>
+            <input type="text" id="payUtrInput" required maxlength="12" minlength="12" pattern="[0-9]{12}" placeholder="Enter 12-digit UTR after payment"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono font-bold focus:ring-2 focus:ring-emerald-500 outline-none" />
+          </div>
+          <button type="submit" id="submitUtrBtn" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-sm shadow transition">
+            Submit UTR for Verification
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- SECTION 4A: SECRET ADMIN LOGIN GATE        -->
+    <!-- ========================================== -->
+    <section id="adminLoginSection" class="hidden max-w-md mx-auto mt-6">
+      <div class="glass-card rounded-2xl shadow-2xl p-6 space-y-4 border-2 border-slate-800">
+        <div class="text-center">
+          <div class="w-12 h-12 bg-slate-900 text-amber-400 rounded-2xl flex items-center justify-center mx-auto mb-2 shadow">
+            <i data-lucide="lock" class="w-6 h-6"></i>
+          </div>
+          <h2 class="text-xl font-extrabold text-slate-900">Restricted Admin Access</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Verify your Admin Mobile Number & Password to continue.</p>
+        </div>
+
+        <form onsubmit="handleAdminLogin(event)" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Admin Mobile Number</label>
+            <input type="tel" id="adminLoginMobile" required maxlength="10" placeholder="Enter 10-digit Admin Mobile"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold focus:ring-2 focus:ring-slate-900 outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Admin Password</label>
+            <input type="password" id="adminLoginPass" required placeholder="Enter Admin Password"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-slate-900 outline-none" />
+          </div>
+
+          <button type="submit" class="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-sm shadow-md transition">
+            Unlock Admin Control Center
+          </button>
+        </form>
+
+        <button type="button" onclick="exitAdminToApp()" class="w-full py-2 text-xs text-slate-500 hover:text-slate-800 font-semibold">
+          ← Return to Public Site
+        </button>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- SECTION 4B: FULL DYNAMIC ADMIN PANEL       -->
+    <!-- ========================================== -->
+    <section id="adminSection" class="hidden space-y-5">
+      <!-- Admin Header -->
+      <div class="bg-slate-900 text-white p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <i data-lucide="shield-check" class="w-6 h-6 text-amber-400"></i>
+          <div>
+            <h2 class="font-extrabold text-base">Master Admin Control Center</h2>
+            <p class="text-[11px] text-slate-400">Control Orders, Payouts, Courses, Prices, OTP & Security without touching code</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="adminLogout()" class="text-xs bg-rose-600 hover:bg-rose-700 px-3 py-2 rounded-xl font-bold">
+            Lock Admin
+          </button>
+          <button onclick="exitAdminToApp()" class="text-xs bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-xl font-bold">
+            ← Public View
+          </button>
+        </div>
+      </div>
+
+      <!-- Admin Sub-Navigation Tabs -->
+      <div class="flex gap-2 overflow-x-auto pb-1">
+        <button onclick="switchAdminTab('orders')" id="aTabOrders" class="px-4 py-2 rounded-xl text-xs font-bold tab-active shrink-0">
+          1. Orders & Payouts
+        </button>
+        <button onclick="switchAdminTab('courses')" id="aTabCourses" class="px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 shrink-0">
+          2. Courses & Commissions
+        </button>
+        <button onclick="switchAdminTab('users')" id="aTabUsers" class="px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 shrink-0">
+          3. Members Manager
+        </button>
+        <button onclick="switchAdminTab('settings')" id="aTabSettings" class="px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 shrink-0">
+          4. Security, OTP & Branding
+        </button>
+      </div>
+
+      <!-- ===================================== -->
+      <!-- ADMIN TAB 1: ORDERS & PAYOUTS         -->
+      <!-- ===================================== -->
+      <div id="adminViewOrders" class="space-y-5">
+        <div class="glass-card rounded-2xl p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-extrabold text-sm text-slate-900">Pending Course Payment Approvals</h3>
+            <button onclick="loadAdminData()" class="text-xs text-blue-600 font-bold hover:underline">Refresh List</button>
+          </div>
+          <div id="adminPendingOrdersList" class="divide-y divide-slate-100 text-xs">
+            <p class="text-slate-400 py-3">Loading pending orders...</p>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-5 space-y-3">
+          <h3 class="font-extrabold text-sm text-slate-900">Affiliate Commission Payouts (Mark as Paid with UTR)</h3>
+          <div id="adminCommissionsList" class="divide-y divide-slate-100 text-xs">
+            <p class="text-slate-400 py-3">Loading commission entries...</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================== -->
+      <!-- ADMIN TAB 2: COURSES & COMMISSIONS    -->
+      <!-- ===================================== -->
+      <div id="adminViewCourses" class="hidden space-y-5">
+        <!-- Commission Rates & Invite Code Config -->
+        <div class="glass-card rounded-2xl p-5 space-y-4">
+          <h3 class="font-extrabold text-sm text-slate-900 border-b border-slate-200 pb-2">
+            Commission Percentages & Master Invite Code
+          </h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Level 1 Direct Commission (%)</label>
+              <input type="number" id="adminL1PercentInput" min="0" max="100"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Level 2 Team Commission (%)</label>
+              <input type="number" id="adminL2PercentInput" min="0" max="100"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Master Root Invite Code</label>
+              <input type="text" id="adminMasterCodeInput"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold uppercase" />
+            </div>
+          </div>
+          <button type="button" onclick="saveCommissionAndRules()" class="px-5 py-2.5 bg-slate-900 text-white font-bold rounded-xl text-xs">
+            Save Commission & Invite Rules
+          </button>
+        </div>
+
+        <!-- Edit Course Names, Prices & Content Links -->
+        <div class="glass-card rounded-2xl p-5 space-y-4">
+          <h3 class="font-extrabold text-sm text-slate-900 border-b border-slate-200 pb-2">
+            Edit Course Packages, Prices & Course Access Links
+          </h3>
+          <div id="adminCourseEditorList" class="space-y-4"></div>
+          <button type="button" onclick="saveDynamicCourses()" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow">
+            Save All Course Changes Live
+          </button>
+        </div>
+      </div>
+
+      <!-- ===================================== -->
+      <!-- ADMIN TAB 3: MEMBERS MANAGER          -->
+      <!-- ===================================== -->
+      <div id="adminViewUsers" class="hidden space-y-4">
+        <div class="glass-card rounded-2xl p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-extrabold text-sm text-slate-900">Registered Members Directory</h3>
+            <button onclick="loadAdminUsers()" class="text-xs text-blue-600 font-bold hover:underline">Reload Members</button>
+          </div>
+          <div id="adminUsersList" class="divide-y divide-slate-100 text-xs">
+            <p class="text-slate-400 py-3">Click Reload Members to view users.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================== -->
+      <!-- ADMIN TAB 4: SECURITY, OTP & BRANDING -->
+      <!-- ===================================== -->
+      <div id="adminViewSettings" class="hidden grid grid-cols-1 md:grid-cols-2 gap-5">
+        
+        <!-- CARD A: UPI, BRANDING & ADMIN CREDENTIALS -->
+        <div class="glass-card rounded-2xl p-5 space-y-3.5">
+          <h3 class="font-extrabold text-sm text-slate-900 border-b border-slate-200 pb-2">
+            1. Payment UPI, Branding & Admin Login Credentials
+          </h3>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Website Brand Name</label>
+              <input type="text" id="adminBrandNameInput" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Tagline</label>
+              <input type="text" id="adminBrandTaglineInput" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">Merchant UPI ID (For QR Payments)</label>
+            <input type="text" id="adminUpiInput" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Admin Mobile Number</label>
+              <input type="tel" id="adminMobileSettingInput" maxlength="10" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">4-Digit Action PIN</label>
+              <input type="text" id="adminPinInput" maxlength="4" pattern="[0-9]{4}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono font-bold" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">Admin Login Password</label>
+            <input type="text" id="adminPasswordSettingInput" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold" />
+          </div>
+
+          <button type="button" onclick="saveCoreAdminSettings()" class="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-xs transition">
+            Save UPI, Branding & Admin Password
+          </button>
+        </div>
+
+        <!-- CARD B: EMAIL OTP BRIDGE & 4-DIGIT PIN ON/OFF SWITCH -->
+        <div class="glass-card rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+            <h3 class="font-extrabold text-sm text-slate-900">2. Email OTP Bridge & PIN Switch</h3>
+            <span id="otpStatusBadge" class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+              ACTIVE (ON)
+            </span>
+          </div>
+
+          <div class="space-y-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Sender Gmail ID (Stored)</label>
+              <input type="email" id="adminGmailInput" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">16-Digit Google App Password (Stored)</label>
+              <input type="password" id="adminAppPassInput" placeholder="16-digit App Password" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Google Apps Script Web App URL (Stored)</label>
+              <input type="text" id="adminScriptUrlInput" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+            </div>
+
+            <button type="button" onclick="saveEmailBridgeCredentials()" class="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition">
+              Save Credentials (Keep Stored)
+            </button>
+          </div>
+
+          <!-- 4-DIGIT PIN PROTECTED ON/OFF SWITCH -->
+          <div class="bg-slate-100 border border-slate-200 p-3.5 rounded-xl space-y-2">
+            <p class="text-[11px] font-bold text-slate-700">
+              Toggle OTP ON / OFF with 4-Digit PIN (Your credentials stay safely stored):
+            </p>
+            <div class="flex gap-2">
+              <input type="password" id="otpTogglePinInput" maxlength="4" placeholder="4-Digit PIN"
+                class="w-32 px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono font-bold text-center bg-white outline-none" />
+              <button type="button" id="toggleOtpBtn" onclick="toggleOtpWithPin()" class="flex-1 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg text-xs transition">
+                Turn OTP OFF
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- ========================================== -->
+  <!-- JAVASCRIPT & FIREBASE LOGIC                -->
+  <!-- ========================================== -->
+  <script>
+    // 1. LIVE FIREBASE CONFIGURATION (nesagrow)
+    const firebaseConfig = {
+      apiKey: "AIzaSyDqueLOn7toxe_JW9oDES766TguRjqNRK0",
+      authDomain: "nesagrow.firebaseapp.com",
+      projectId: "nesagrow",
+      storageBucket: "nesagrow.firebasestorage.app",
+      messagingSenderId: "413982855374",
+      appId: "1:413982855374:web:2a2ea06cbb9d9512c2809f"
+    };
+
+    if (!firebase.apps.length) {
+      firebase.initializeApp(firebaseConfig);
+    }
+    const db = firebase.firestore();
+
+    // 2. SECRET ADMIN HASH & DEFAULT CONFIG
+    const SECRET_ADMIN_HASH = "#8127543535";
+    const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwcIF2FNSXhikD7BnTy5IXCidYkA-bB5pZL-RTI0m7364pNEp8GdzLCh4kK86pJlhhZFA/exec";
+
+    let appConfig = {
+      brandName: "NesaGrow",
+      brandTagline: "Skill Courses & Partner Network",
+      upiId: "8127543535@ybl",
+      adminMobile: "8127543535",
+      adminPassword: "Admin@8127",
+      adminPin: "1234",
+      masterInviteCode: "NESA100",
+      l1Percent: 20,
+      l2Percent: 10,
+      gmail: "nesagrow.official@gmail.com",
+      appPass: "",
+      scriptUrl: DEFAULT_SCRIPT_URL,
+      otpEnabled: true
+    };
+
+    let coursePackages = [
+      {
+        id: "starter",
+        name: "Starter Digital Skill Pack",
+        price: 499,
+        tier: 1,
+        badge: "Most Popular",
+        accessLink: "https://drive.google.com/",
+        features: [
+          "Canva & Social Media Poster Mastery (PDF + Guide)",
+          "WhatsApp Business Automation Blueprint",
+          "Affiliate Eligibility up to Starter Tier"
+        ]
+      },
+      {
+        id: "growth",
+        name: "Growth Creator Pro Pack",
+        price: 999,
+        tier: 2,
+        badge: "Best Value",
+        accessLink: "https://drive.google.com/",
+        features: [
+          "All Starter Pack Modules Included",
+          "AI Video & Reels Marketing Toolkit",
+          "Affiliate Eligibility up to Growth Tier"
+        ]
+      },
+      {
+        id: "master",
+        name: "Master Agency & Web Pack",
+        price: 1999,
+        tier: 3,
+        badge: "Full Access",
+        accessLink: "https://drive.google.com/",
+        features: [
+          "All Starter + Growth Modules Included",
+          "No-Code Website & Local Business Lead Guide",
+          "Maximum Affiliate Eligibility Across All Tiers"
+        ]
+      }
+    ];
+
+    let currentUser = null;
+    let isAdminAuthenticated = false;
+    let pendingSignupPayload = null;
+    let generatedOtpCode = null;
+    let activeOrderPackage = null;
+    let qrCountdownInterval = null;
+    let allowBackExit = false;
+
+    // ==========================================
+    // BACK GESTURE / EXIT CONFIRMATION GUARD
+    // ==========================================
+    function setupBackGuard() {
+      history.pushState({ appGuard: true }, "", window.location.href);
+      window.addEventListener("popstate", (e) => {
+        if (allowBackExit) return;
+
+        // If payment modal is open, close modal instead of exiting app
+        const payModal = document.getElementById("paymentModal");
+        if (payModal && !payModal.classList.contains("hidden")) {
+          closePaymentModal();
+          history.pushState({ appGuard: true }, "", window.location.href);
+          return;
+        }
+
+        // If OTP box is open, go back to signup form
+        const otpBox = document.getElementById("otpVerifyBox");
+        if (otpBox && !otpBox.classList.contains("hidden")) {
+          cancelOtpStep();
+          history.pushState({ appGuard: true }, "", window.location.href);
+          return;
+        }
+
+        // Show Exit Confirmation Popup
+        history.pushState({ appGuard: true }, "", window.location.href);
+        requestAppExit();
+      });
+    }
+
+    function requestAppExit() {
+      document.getElementById("exitConfirmModal").classList.remove("hidden");
+      lucide.createIcons();
+    }
+
+    function cancelAppExit() {
+      document.getElementById("exitConfirmModal").classList.add("hidden");
+    }
+
+    function confirmAppExit() {
+      allowBackExit = true;
+      document.getElementById("exitConfirmModal").classList.add("hidden");
+      history.go(-2);
+      setTimeout(() => {
+        window.close();
+      }, 200);
+    }
+
+    // Route Listener (Detects #8127543535 on ANY domain)
+    window.addEventListener("hashchange", handleRouteChange);
+
+    window.addEventListener("DOMContentLoaded", async () => {
+      lucide.createIcons();
+      setupBackGuard();
+      await loadAppConfig();
+      await loadCoursesConfig();
+      applyBranding();
+      handleRouteChange();
+    });
+
+    async function handleRouteChange() {
+      if (window.location.hash === SECRET_ADMIN_HASH) {
+        document.getElementById("authSection").classList.add("hidden");
+        document.getElementById("dashboardSection").classList.add("hidden");
+        document.getElementById("headerLogoutBtn").classList.add("hidden");
+        document.getElementById("adminBadgeHeader").classList.remove("hidden");
+
+        if (isAdminAuthenticated || sessionStorage.getItem("nesagrow_admin_ok") === "1") {
+          isAdminAuthenticated = true;
+          openAdminDashboard();
+        } else {
+          document.getElementById("adminLoginSection").classList.remove("hidden");
+          document.getElementById("adminSection").classList.add("hidden");
+        }
+        lucide.createIcons();
+        return;
+      }
+
+      // Normal Public / Customer Flow
+      document.getElementById("adminLoginSection").classList.add("hidden");
+      document.getElementById("adminSection").classList.add("hidden");
+      document.getElementById("adminBadgeHeader").classList.add("hidden");
+
+      const savedUserId = localStorage.getItem("nesagrow_uid");
+      if (savedUserId) {
+        const doc = await db.collection("users").doc(savedUserId).get();
+        if (doc.exists) {
+          currentUser = { id: doc.id, ...doc.data() };
+          renderDashboard();
+          return;
+        }
+      }
+      showAuthView();
+    }
+
+    function exitAdminToApp() {
+      history.replaceState({ appGuard: true }, "", window.location.pathname + window.location.search);
+      handleRouteChange();
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById("toastBox");
+      document.getElementById("toastMsg").textContent = msg;
+      box.classList.remove("hidden");
+      setTimeout(() => box.classList.add("hidden"), 4500);
+    }
+
+    function applyBranding() {
+      document.title = `${appConfig.brandName} - ${appConfig.brandTagline}`;
+      document.getElementById("brandTitleDisplay").textContent = appConfig.brandName;
+      document.getElementById("brandTaglineDisplay").textContent = appConfig.brandTagline;
+      document.getElementById("commissionRuleBanner").innerHTML =
+        `<strong>Activation & Referral Rule:</strong> Purchase any Digital Skill Course below to activate your account. You earn <strong>${appConfig.l1Percent}% Direct Commission (Level 1)</strong> and <strong>${appConfig.l2Percent}% Team Commission (Level 2)</strong> on plans up to your owned tier.`;
+    }
+
+    // Load Config from Firestore
+    async function loadAppConfig() {
+      try {
+        const doc = await db.collection("settings").doc("appConfig").get();
+        if (doc.exists) {
+          appConfig = { ...appConfig, ...doc.data() };
+        } else {
+          await db.collection("settings").doc("appConfig").set(appConfig);
+        }
+      } catch (err) {
+        console.warn("Config load fallback:", err);
+      }
+    }
+
+    async function loadCoursesConfig() {
+      try {
+        const doc = await db.collection("settings").doc("coursesConfig").get();
+        if (doc.exists && Array.isArray(doc.data().packages)) {
+          coursePackages = doc.data().packages;
+        } else {
+          await db.collection("settings").doc("coursesConfig").set({ packages: coursePackages });
+        }
+      } catch (err) {
+        console.warn("Courses load fallback:", err);
+      }
+    }
+
+    // ==========================================
+    // CUSTOMER AUTH & REGISTRATION
+    // ==========================================
+    function showAuthView() {
+      document.getElementById("authSection").classList.remove("hidden");
+      document.getElementById("dashboardSection").classList.add("hidden");
+      document.getElementById("headerLogoutBtn").classList.add("hidden");
+    }
+
+    function switchAuthTab(tab) {
+      const loginForm = document.getElementById("loginForm");
+      const signupForm = document.getElementById("signupForm");
+      const otpBox = document.getElementById("otpVerifyBox");
+      const tabLogin = document.getElementById("tabLoginBtn");
+      const tabSignup = document.getElementById("tabSignupBtn");
+
+      otpBox.classList.add("hidden");
+      if (tab === "login") {
+        loginForm.classList.remove("hidden");
+        signupForm.classList.add("hidden");
+        tabLogin.classList.add("tab-active");
+        tabLogin.classList.remove("text-slate-600");
+        tabSignup.classList.remove("tab-active");
+        tabSignup.classList.add("text-slate-600");
+      } else {
+        loginForm.classList.add("hidden");
+        signupForm.classList.remove("hidden");
+        tabSignup.classList.add("tab-active");
+        tabSignup.classList.remove("text-slate-600");
+        tabLogin.classList.remove("tab-active");
+        tabLogin.classList.add("text-slate-600");
+      }
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const identifier = document.getElementById("loginIdentifier").value.trim().toLowerCase();
+      const password = document.getElementById("loginPassword").value;
+      const btn = document.getElementById("loginSubmitBtn");
+
+      btn.disabled = true;
+      btn.textContent = "Checking Account...";
+
+      try {
+        let userSnap;
+        if (identifier.includes("@")) {
+          userSnap = await db.collection("users").where("email", "==", identifier).get();
+        } else {
+          userSnap = await db.collection("users").where("mobile", "==", identifier).get();
+        }
+
+        if (userSnap.empty) {
+          switchAuthTab("signup");
+          document.getElementById("redirectNotice").classList.remove("hidden");
+          if (identifier.includes("@")) {
+            document.getElementById("regEmail").value = identifier;
+          } else if (/^[6-9][0-9]{9}$/.test(identifier)) {
+            document.getElementById("regMobile").value = identifier;
+          }
+          document.getElementById("regPassword").value = password;
+          showToast("Number/Email not registered. Redirected to Sign Up!");
+          return;
+        }
+
+        const userDoc = userSnap.docs[0];
+        const userData = userDoc.data();
+
+        if (userData.blocked) {
+          showToast("Your account has been suspended by Admin.");
+          return;
+        }
+
+        if (userData.password !== password) {
+          showToast("Incorrect password. Please try again.");
+          return;
+        }
+
+        currentUser = { id: userDoc.id, ...userData };
+        localStorage.setItem("nesagrow_uid", currentUser.id);
+        showToast("Login successful!");
+        renderDashboard();
+      } catch (err) {
+        showToast("Login error: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>Login to Dashboard</span><i data-lucide="arrow-right" class="w-4 h-4"></i>';
+        lucide.createIcons();
+      }
+    }
+
+    async function initiateSignup(e) {
+      e.preventDefault();
+      const inviteCode = document.getElementById("regInviteCode").value.trim().toUpperCase();
+      const name = document.getElementById("regName").value.trim();
+      const mobile = document.getElementById("regMobile").value.trim();
+      const email = document.getElementById("regEmail").value.trim().toLowerCase();
+      const password = document.getElementById("regPassword").value;
+      const btn = document.getElementById("signupSubmitBtn");
+
+      btn.disabled = true;
+      btn.textContent = "Validating...";
+
+      try {
+        await loadAppConfig();
+
+        const mobileCheck = await db.collection("users").where("mobile", "==", mobile).get();
+        if (!mobileCheck.empty) {
+          showToast("Mobile number already registered! Please login.");
+          switchAuthTab("login");
+          return;
+        }
+
+        const emailCheck = await db.collection("users").where("email", "==", email).get();
+        if (!emailCheck.empty) {
+          showToast("Email ID already registered! Please login.");
+          switchAuthTab("login");
+          return;
+        }
+
+        const masterCode = (appConfig.masterInviteCode || "NESA100").toUpperCase();
+        let sponsorId = "ROOT";
+        if (inviteCode !== masterCode) {
+          const sponsorSnap = await db.collection("users").where("myInviteCode", "==", inviteCode).get();
+          if (sponsorSnap.empty) {
+            showToast("Invalid Invite Code! Ask your sponsor for a valid code.");
+            return;
+          }
+          sponsorId = sponsorSnap.docs[0].id;
+        }
+
+        const myNewInviteCode = "NESA" + Math.floor(1000 + Math.random() * 9000);
+        pendingSignupPayload = {
+          name,
+          mobile,
+          email,
+          password,
+          sponsorCode: inviteCode,
+          sponsorId,
+          myInviteCode: myNewInviteCode,
+          status: "Pending",
+          ownedTier: 0,
+          blocked: false,
+          createdAt: new Date().toISOString()
+        };
+
+        const scriptEndpoint = (appConfig.scriptUrl || "").trim();
+        const isOtpActive = appConfig.otpEnabled && scriptEndpoint.startsWith("http");
+
+        if (isOtpActive) {
+          generatedOtpCode = String(Math.floor(100000 + Math.random() * 900000));
+          btn.textContent = "Sending Email OTP...";
+
+          // CORS & Google Apps Script Redirect Safe Fetch (text/plain + redirect: follow)
+          const res = await fetch(scriptEndpoint, {
+            method: "POST",
+            redirect: "follow",
+            headers: {
+              "Content-Type": "text/plain;charset=utf-8"
+            },
+            body: JSON.stringify({
+              toEmail: email,
+              otp: generatedOtpCode,
+              userName: name
+            })
+          });
+
+          const rawText = await res.text();
+          let result;
+          try {
+            result = JSON.parse(rawText);
+          } catch (parseErr) {
+            throw new Error("Invalid response from Email Server. Check Apps Script deployment.");
+          }
+
+          if (result.status !== "ok") {
+            throw new Error(result.message || "Failed to send OTP email");
+          }
+
+          document.getElementById("signupForm").classList.add("hidden");
+          document.getElementById("otpVerifyBox").classList.remove("hidden");
+          document.getElementById("otpTargetEmail").textContent = email;
+          showToast("6-Digit OTP sent to your email!");
+        } else {
+          await finalizeUserCreation();
+        }
+      } catch (err) {
+        showToast("Registration Error: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>Proceed & Verify</span><i data-lucide="chevron-right" class="w-4 h-4"></i>';
+        lucide.createIcons();
+      }
+    }
+
+    async function verifyOtpAndCompleteSignup() {
+      const entered = document.getElementById("userEnteredOtp").value.trim();
+      if (entered !== generatedOtpCode) {
+        showToast("Invalid OTP! Please check your email inbox.");
+        return;
+      }
+      await finalizeUserCreation();
+    }
+
+    function cancelOtpStep() {
+      document.getElementById("otpVerifyBox").classList.add("hidden");
+      document.getElementById("signupForm").classList.remove("hidden");
+    }
+
+    async function finalizeUserCreation() {
+      if (!pendingSignupPayload) return;
+      const docRef = await db.collection("users").add(pendingSignupPayload);
+      currentUser = { id: docRef.id, ...pendingSignupPayload };
+      localStorage.setItem("nesagrow_uid", currentUser.id);
+      pendingSignupPayload = null;
+      generatedOtpCode = null;
+      showToast("Account created successfully!");
+      renderDashboard();
+    }
+
+    function logoutUser() {
+      currentUser = null;
+      localStorage.removeItem("nesagrow_uid");
+      showAuthView();
+      showToast("Logged out.");
+    }
+
+    // ==========================================
+    // CUSTOMER DASHBOARD & COURSES
+    // ==========================================
+    async function renderDashboard() {
+      document.getElementById("authSection").classList.add("hidden");
+      document.getElementById("dashboardSection").classList.remove("hidden");
+      document.getElementById("headerLogoutBtn").classList.remove("hidden");
+
+      const freshDoc = await db.collection("users").doc(currentUser.id).get();
+      if (freshDoc.exists) {
+        currentUser = { id: freshDoc.id, ...freshDoc.data() };
+      }
+
+      document.getElementById("dashUserName").textContent = currentUser.name;
+      document.getElementById("dashUserMobile").textContent = currentUser.mobile;
+      document.getElementById("dashUplineCode").textContent = currentUser.sponsorCode;
+      document.getElementById("dashMyInviteCode").textContent = currentUser.myInviteCode;
+
+      const badge = document.getElementById("dashStatusBadge");
+      if (currentUser.status === "Active") {
+        badge.textContent = `Active (Tier ${currentUser.ownedTier})`;
+        badge.className = "text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
+      } else {
+        badge.textContent = "Pending Activation";
+        badge.className = "text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30";
+      }
+
+      renderPackages();
+      loadTeamAndLedger();
+      lucide.createIcons();
+    }
+
+    function switchDashTab(tab) {
+      ["courses", "team", "ledger"].forEach(t => {
+        document.getElementById(`dash${t.charAt(0).toUpperCase() + t.slice(1)}View`).classList.add("hidden");
+        const btn = document.getElementById(`dTab${t.charAt(0).toUpperCase() + t.slice(1)}`);
+        btn.classList.remove("tab-active");
+        btn.classList.add("bg-white", "border", "border-slate-200", "text-slate-700");
+      });
+
+      document.getElementById(`dash${tab.charAt(0).toUpperCase() + tab.slice(1)}View`).classList.remove("hidden");
+      const activeBtn = document.getElementById(`dTab${tab.charAt(0).toUpperCase() + tab.slice(1)}`);
+      activeBtn.classList.add("tab-active");
+      activeBtn.classList.remove("bg-white", "border", "border-slate-200", "text-slate-700");
+    }
+
+    function renderPackages() {
+      const grid = document.getElementById("packagesGrid");
+      grid.innerHTML = coursePackages.map(pkg => {
+        const isOwned = currentUser.status === "Active" && (currentUser.ownedTier || 0) >= pkg.tier;
+        return `
+          <div class="glass-card rounded-2xl p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                  ${pkg.badge || "Course"}
+                </span>
+                <span class="text-xs font-bold text-slate-400">Tier ${pkg.tier}</span>
+              </div>
+              <h3 class="font-extrabold text-base text-slate-900">${pkg.name}</h3>
+              <p class="text-2xl font-black text-emerald-600 mt-1">₹${pkg.price}</p>
+              <ul class="mt-4 space-y-2 text-xs text-slate-600">
+                ${(pkg.features || []).map(f => `<li class="flex items-start gap-1.5"><span class="text-emerald-500 font-bold">✓</span><span>${f}</span></li>`).join("")}
+              </ul>
+            </div>
+            <div class="mt-5 space-y-2">
+              ${isOwned
+                ? `<a href="${pkg.accessLink || '#'}" target="_blank" class="block text-center w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition">Open Course Content ↗</a>`
+                : `<button onclick="openPaymentModal('${pkg.id}')" class="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-xs transition">Buy & Activate Now</button>`
+              }
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function copyInviteCode() {
+      navigator.clipboard.writeText(currentUser.myInviteCode);
+      showToast("Invite code copied: " + currentUser.myInviteCode);
+    }
+
+    // ==========================================
+    // UPI QR PAYMENT & 5-MINUTE TIMER
+    // ==========================================
+    async function openPaymentModal(pkgId) {
+      await loadAppConfig();
+      activeOrderPackage = coursePackages.find(p => p.id === pkgId);
+      if (!activeOrderPackage) return;
+
+      document.getElementById("payModalTitle").textContent = activeOrderPackage.name;
+      document.getElementById("payModalAmount").textContent = activeOrderPackage.price;
+      document.getElementById("displayMerchantUpi").textContent = appConfig.upiId;
+      document.getElementById("displayPayRemark").textContent = `${currentUser.mobile}-${activeOrderPackage.id}`;
+      document.getElementById("payUtrInput").value = "";
+
+      document.getElementById("paymentModal").classList.remove("hidden");
+      retryQrSession();
+    }
+
+    function retryQrSession() {
+      document.getElementById("qrWrapper").classList.remove("hidden");
+      document.getElementById("utrSubmitForm").classList.remove("hidden");
+      document.getElementById("qrExpiredBox").classList.add("hidden");
+
+      const qrBox = document.getElementById("upiQrBox");
+      qrBox.innerHTML = "";
+      const remark = `${currentUser.mobile}-${activeOrderPackage.id}`;
+      const upiUri = `upi://pay?pa=${encodeURIComponent(appConfig.upiId)}&pn=${encodeURIComponent(appConfig.brandName)}&am=${activeOrderPackage.price}&cu=INR&tn=${encodeURIComponent(remark)}`;
+
+      new QRCode(qrBox, {
+        text: upiUri,
+        width: 170,
+        height: 170
+      });
+
+      clearInterval(qrCountdownInterval);
+      let secondsLeft = 300;
+      updateTimerText(secondsLeft);
+
+      qrCountdownInterval = setInterval(() => {
+        secondsLeft--;
+        updateTimerText(secondsLeft);
+        if (secondsLeft <= 0) {
+          clearInterval(qrCountdownInterval);
+          document.getElementById("qrWrapper").classList.add("hidden");
+          document.getElementById("utrSubmitForm").classList.add("hidden");
+          document.getElementById("qrExpiredBox").classList.remove("hidden");
+        }
+      }, 1000);
+    }
+
+    function updateTimerText(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, "0");
+      const s = String(sec % 60).padStart(2, "0");
+      document.getElementById("payTimerDisplay").textContent = `${m}:${s}`;
+    }
+
+    function closePaymentModal() {
+      clearInterval(qrCountdownInterval);
+      document.getElementById("paymentModal").classList.add("hidden");
+    }
+
+    async function submitPaymentProof(e) {
+      e.preventDefault();
+      const utr = document.getElementById("payUtrInput").value.trim();
+      const btn = document.getElementById("submitUtrBtn");
+      btn.disabled = true;
+      btn.textContent = "Submitting...";
+
+      try {
+        const dup = await db.collection("orders").where("utr", "==", utr).get();
+        if (!dup.empty) {
+          showToast("This 12-digit UTR has already been submitted!");
+          return;
+        }
+
+        await db.collection("orders").add({
+          userId: currentUser.id,
+          userName: currentUser.name,
+          userMobile: currentUser.mobile,
+          sponsorCode: currentUser.sponsorCode,
+          packageId: activeOrderPackage.id,
+          packageName: activeOrderPackage.name,
+          tier: activeOrderPackage.tier,
+          amount: activeOrderPackage.price,
+          utr: utr,
+          status: "Pending",
+          createdAt: new Date().toISOString()
+        });
+
+        closePaymentModal();
+        showToast("UTR submitted! Admin will verify and activate your course shortly.");
+      } catch (err) {
+        showToast("Submission error: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Submit UTR for Verification";
+      }
+    }
+
+    // ==========================================
+    // TEAM & COMMISSION LEDGER
+    // ==========================================
+    async function loadTeamAndLedger() {
+      const l1Snap = await db.collection("users").where("sponsorCode", "==", currentUser.myInviteCode).get();
+      document.getElementById("statL1Count").textContent = l1Snap.size;
+      document.getElementById("statSponsorInfo").textContent = currentUser.sponsorCode;
+
+      let l2Total = 0;
+      const teamHtml = [];
+
+      for (const doc of l1Snap.docs) {
+        const m = doc.data();
+        const l2Snap = await db.collection("users").where("sponsorCode", "==", m.myInviteCode).get();
+        l2Total += l2Snap.size;
+
+        teamHtml.push(`
+          <div class="py-2.5 flex items-center justify-between">
+            <div>
+              <p class="font-bold text-slate-800">${m.name}</p>
+              <p class="text-[11px] text-slate-500">Mobile: ${m.mobile} | Code: ${m.myInviteCode}</p>
+            </div>
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${m.status === 'Active' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
+              ${m.status} (Tier ${m.ownedTier || 0})
+            </span>
+          </div>
+        `);
+      }
+
+      document.getElementById("statL2Count").textContent = l2Total;
+      document.getElementById("teamListContainer").innerHTML = teamHtml.length
+        ? teamHtml.join("")
+        : '<p class="text-xs text-slate-400 py-4 text-center">No direct referrals yet. Share your invite code!</p>';
+
+      const commSnap = await db.collection("commissions").where("beneficiaryId", "==", currentUser.id).get();
+      let total = 0, pending = 0, paid = 0;
+      const ledgerHtml = [];
+
+      commSnap.forEach(doc => {
+        const c = doc.data();
+        total += c.amount;
+        if (c.status === "Paid") paid += c.amount;
+        else pending += c.amount;
+
+        ledgerHtml.push(`
+          <div class="py-2.5 flex items-center justify-between">
+            <div>
+              <p class="font-bold text-slate-800">₹${c.amount} — Level ${c.level} (${c.buyerName})</p>
+              <p class="text-[11px] text-slate-500">${c.packageName} ${c.payoutUtr ? `| Payout UTR: ${c.payoutUtr}` : ""}</p>
+            </div>
+            <span class="font-bold px-2 py-0.5 rounded-full ${c.status === 'Paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
+              ${c.status}
+            </span>
+          </div>
+        `);
+      });
+
+      document.getElementById("ledgerTotalEarned").textContent = `₹${total}`;
+      document.getElementById("ledgerPendingAmt").textContent = `₹${pending}`;
+      document.getElementById("ledgerPaidAmt").textContent = `₹${paid}`;
+      document.getElementById("ledgerListContainer").innerHTML = ledgerHtml.length
+        ? ledgerHtml.join("")
+        : '<p class="text-slate-400 py-4 text-center">No commission records found yet.</p>';
+    }
+
+    // ==========================================
+    // SECRET ADMIN AUTH & DYNAMIC CONTROLS
+    // ==========================================
+    async function handleAdminLogin(e) {
+      e.preventDefault();
+      await loadAppConfig();
+
+      const enteredMobile = document.getElementById("adminLoginMobile").value.trim();
+      const enteredPass = document.getElementById("adminLoginPass").value;
+
+      if (enteredMobile === appConfig.adminMobile && enteredPass === appConfig.adminPassword) {
+        isAdminAuthenticated = true;
+        sessionStorage.setItem("nesagrow_admin_ok", "1");
+        showToast("Admin verified! Welcome.");
+        openAdminDashboard();
+      } else {
+        showToast("Invalid Admin Mobile Number or Password!");
+      }
+    }
+
+    function adminLogout() {
+      isAdminAuthenticated = false;
+      sessionStorage.removeItem("nesagrow_admin_ok");
+      document.getElementById("adminSection").classList.add("hidden");
+      document.getElementById("adminLoginSection").classList.remove("hidden");
+      document.getElementById("adminLoginPass").value = "";
+      showToast("Admin locked.");
+    }
+
+    async function openAdminDashboard() {
+      document.getElementById("adminLoginSection").classList.add("hidden");
+      document.getElementById("adminSection").classList.remove("hidden");
+      syncAdminInputsWithConfig();
+      renderAdminCourseEditor();
+      loadAdminData();
+      lucide.createIcons();
+    }
+
+    function switchAdminTab(tab) {
+      ["orders", "courses", "users", "settings"].forEach(t => {
+        document.getElementById(`adminView${t.charAt(0).toUpperCase() + t.slice(1)}`).classList.add("hidden");
+        const btn = document.getElementById(`aTab${t.charAt(0).toUpperCase() + t.slice(1)}`);
+        btn.classList.remove("tab-active");
+        btn.classList.add("bg-white", "border", "border-slate-200", "text-slate-700");
+      });
+
+      document.getElementById(`adminView${tab.charAt(0).toUpperCase() + tab.slice(1)}`).classList.remove("hidden");
+      const activeBtn = document.getElementById(`aTab${tab.charAt(0).toUpperCase() + tab.slice(1)}`);
+      activeBtn.classList.add("tab-active");
+      activeBtn.classList.remove("bg-white", "border", "border-slate-200", "text-slate-700");
+
+      if (tab === "users") loadAdminUsers();
+    }
+
+    function syncAdminInputsWithConfig() {
+      document.getElementById("adminBrandNameInput").value = appConfig.brandName;
+      document.getElementById("adminBrandTaglineInput").value = appConfig.brandTagline;
+      document.getElementById("adminUpiInput").value = appConfig.upiId;
+      document.getElementById("adminMobileSettingInput").value = appConfig.adminMobile;
+      document.getElementById("adminPasswordSettingInput").value = appConfig.adminPassword;
+      document.getElementById("adminPinInput").value = appConfig.adminPin;
+
+      document.getElementById("adminL1PercentInput").value = appConfig.l1Percent;
+      document.getElementById("adminL2PercentInput").value = appConfig.l2Percent;
+      document.getElementById("adminMasterCodeInput").value = appConfig.masterInviteCode;
+
+      document.getElementById("adminGmailInput").value = appConfig.gmail;
+      document.getElementById("adminAppPassInput").value = appConfig.appPass;
+      document.getElementById("adminScriptUrlInput").value = appConfig.scriptUrl;
+      updateOtpToggleUI(appConfig.otpEnabled);
+    }
+
+    async function saveCoreAdminSettings() {
+      const brandName = document.getElementById("adminBrandNameInput").value.trim() || "NesaGrow";
+      const brandTagline = document.getElementById("adminBrandTaglineInput").value.trim();
+      const upiId = document.getElementById("adminUpiInput").value.trim();
+      const adminMobile = document.getElementById("adminMobileSettingInput").value.trim();
+      const adminPassword = document.getElementById("adminPasswordSettingInput").value.trim();
+      const adminPin = document.getElementById("adminPinInput").value.trim();
+
+      if (!upiId.includes("@")) {
+        showToast("Enter a valid UPI ID (e.g. 8127543535@ybl).");
+        return;
+      }
+      if (!/^[0-9]{10}$/.test(adminMobile)) {
+        showToast("Admin Mobile must be 10 digits.");
+        return;
+      }
+      if (adminPassword.length < 4) {
+        showToast("Admin password must be at least 4 characters.");
+        return;
+      }
+      if (!/^[0-9]{4}$/.test(adminPin)) {
+        showToast("Action PIN must be 4 digits.");
+        return;
+      }
+
+      const updates = { brandName, brandTagline, upiId, adminMobile, adminPassword, adminPin };
+      await db.collection("settings").doc("appConfig").set(updates, { merge: true });
+      appConfig = { ...appConfig, ...updates };
+      applyBranding();
+      showToast("All Branding, UPI & Admin Credentials saved!");
+    }
+
+    async function saveCommissionAndRules() {
+      const l1Percent = Number(document.getElementById("adminL1PercentInput").value);
+      const l2Percent = Number(document.getElementById("adminL2PercentInput").value);
+      const masterInviteCode = document.getElementById("adminMasterCodeInput").value.trim().toUpperCase() || "NESA100";
+
+      const updates = { l1Percent, l2Percent, masterInviteCode };
+      await db.collection("settings").doc("appConfig").set(updates, { merge: true });
+      appConfig = { ...appConfig, ...updates };
+      applyBranding();
+      showToast("Commission percentages & Master Invite Code updated!");
+    }
+
+    function renderAdminCourseEditor() {
+      const container = document.getElementById("adminCourseEditorList");
+      container.innerHTML = coursePackages.map((pkg, idx) => `
+        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-slate-900">Plan Tier ${pkg.tier}</span>
+            <input type="text" id="pkgBadge_${idx}" value="${pkg.badge || ''}" placeholder="Badge" class="px-2.5 py-1 rounded border border-slate-300 text-xs w-32 bg-white" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input type="text" id="pkgName_${idx}" value="${pkg.name}" placeholder="Course Name" class="px-3 py-2 rounded-lg border border-slate-300 text-xs font-bold bg-white sm:col-span-2" />
+            <input type="number" id="pkgPrice_${idx}" value="${pkg.price}" placeholder="Price (₹)" class="px-3 py-2 rounded-lg border border-slate-300 text-xs font-bold bg-white" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 mb-1">Course Content / Google Drive / Video Access Link:</label>
+            <input type="text" id="pkgLink_${idx}" value="${pkg.accessLink || ''}" placeholder="https://..." class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 mb-1">Features (One per line):</label>
+            <textarea id="pkgFeatures_${idx}" rows="3" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs bg-white">${(pkg.features || []).join("\n")}</textarea>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function saveDynamicCourses() {
+      const updated = coursePackages.map((pkg, idx) => ({
+        ...pkg,
+        badge: document.getElementById(`pkgBadge_${idx}`).value.trim(),
+        name: document.getElementById(`pkgName_${idx}`).value.trim(),
+        price: Number(document.getElementById(`pkgPrice_${idx}`).value),
+        accessLink: document.getElementById(`pkgLink_${idx}`).value.trim(),
+        features: document.getElementById(`pkgFeatures_${idx}`).value.split("\n").map(s => s.trim()).filter(Boolean)
+      }));
+
+      await db.collection("settings").doc("coursesConfig").set({ packages: updated });
+      coursePackages = updated;
+      showToast("Course prices, names & access links updated live!");
+    }
+
+    async function saveEmailBridgeCredentials() {
+      const gmail = document.getElementById("adminGmailInput").value.trim();
+      const appPass = document.getElementById("adminAppPassInput").value.trim();
+      const scriptUrl = document.getElementById("adminScriptUrlInput").value.trim();
+
+      await db.collection("settings").doc("appConfig").set({ gmail, appPass, scriptUrl }, { merge: true });
+      appConfig.gmail = gmail;
+      appConfig.appPass = appPass;
+      appConfig.scriptUrl = scriptUrl;
+      showToast("Email & Script credentials saved safely!");
+    }
+
+    async function toggleOtpWithPin() {
+      const enteredPin = document.getElementById("otpTogglePinInput").value.trim();
+      if (enteredPin !== appConfig.adminPin) {
+        showToast("Wrong 4-Digit PIN! Cannot change OTP status.");
+        return;
+      }
+
+      const nextState = !appConfig.otpEnabled;
+      await db.collection("settings").doc("appConfig").set({ otpEnabled: nextState }, { merge: true });
+      appConfig.otpEnabled = nextState;
+      document.getElementById("otpTogglePinInput").value = "";
+      updateOtpToggleUI(nextState);
+      showToast(nextState ? "Email OTP Turned ON!" : "Email OTP Turned OFF (Credentials kept safe).");
+    }
+
+    function updateOtpToggleUI(isEnabled) {
+      const badge = document.getElementById("otpStatusBadge");
+      const btn = document.getElementById("toggleOtpBtn");
+      if (isEnabled) {
+        badge.textContent = "ACTIVE (ON)";
+        badge.className = "text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700";
+        btn.textContent = "Turn OTP OFF";
+        btn.className = "flex-1 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg text-xs transition";
+      } else {
+        badge.textContent = "DISABLED (OFF)";
+        badge.className = "text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700";
+        btn.textContent = "Turn OTP ON";
+        btn.className = "flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs transition";
+      }
+    }
+
+    // Load Pending Orders & Commissions
+    async function loadAdminData() {
+      const ordersSnap = await db.collection("orders").where("status", "==", "Pending").get();
+      const ordersContainer = document.getElementById("adminPendingOrdersList");
+
+      if (ordersSnap.empty) {
+        ordersContainer.innerHTML = '<p class="text-slate-400 py-3">No pending payment verifications.</p>';
+      } else {
+        ordersContainer.innerHTML = ordersSnap.docs.map(doc => {
+          const o = doc.data();
+          return `
+            <div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <p class="font-bold text-slate-900">${o.userName} (${o.userMobile}) — ₹${o.amount}</p>
+                <p class="text-slate-500">${o.packageName} | UTR: <strong class="font-mono text-slate-800">${o.utr}</strong></p>
+              </div>
+              <div class="flex gap-2">
+                <button onclick="approveOrder('${doc.id}')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg">
+                  Approve & Credit
+                </button>
+                <button onclick="rejectOrder('${doc.id}')" class="px-3 py-1.5 bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold rounded-lg">
+                  Reject
+                </button>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      const commSnap = await db.collection("commissions").get();
+      const commContainer = document.getElementById("adminCommissionsList");
+
+      if (commSnap.empty) {
+        commContainer.innerHTML = '<p class="text-slate-400 py-3">No commissions generated yet.</p>';
+      } else {
+        commContainer.innerHTML = commSnap.docs.map(doc => {
+          const c = doc.data();
+          return `
+            <div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <p class="font-bold text-slate-900">Pay ₹${c.amount} to ${c.beneficiaryName} (${c.beneficiaryMobile})</p>
+                <p class="text-slate-500">Level ${c.level} from ${c.buyerName} | Status: <strong>${c.status}</strong> ${c.payoutUtr ? `(UTR: ${c.payoutUtr})` : ""}</p>
+              </div>
+              ${c.status === "Pending"
+                ? `<button onclick="markCommissionPaid('${doc.id}')" class="px-3 py-1.5 bg-slate-900 text-white font-bold rounded-lg">Mark as Paid</button>`
+                : `<span class="text-emerald-600 font-bold">✓ Paid</span>`
+              }
+            </div>
+          `;
+        }).join("");
+      }
+    }
+
+    async function approveOrder(orderId) {
+      const orderDoc = await db.collection("orders").doc(orderId).get();
+      if (!orderDoc.exists) return;
+      const order = orderDoc.data();
+
+      const buyerRef = db.collection("users").doc(order.userId);
+      const buyerDoc = await buyerRef.get();
+      const buyer = buyerDoc.data();
+      const updatedTier = Math.max(buyer.ownedTier || 0, order.tier);
+
+      await buyerRef.update({ status: "Active", ownedTier: updatedTier });
+      await db.collection("orders").doc(orderId).update({ status: "Approved", approvedAt: new Date().toISOString() });
+
+      const masterCode = (appConfig.masterInviteCode || "NESA100").toUpperCase();
+      const l1Rate = (appConfig.l1Percent || 20) / 100;
+      const l2Rate = (appConfig.l2Percent || 10) / 100;
+
+      if (buyer.sponsorCode && buyer.sponsorCode !== masterCode) {
+        const l1Snap = await db.collection("users").where("myInviteCode", "==", buyer.sponsorCode).get();
+        if (!l1Snap.empty) {
+          const l1Doc = l1Snap.docs[0];
+          const l1User = l1Doc.data();
+
+          if (l1User.status === "Active" && (l1User.ownedTier || 0) >= 1) {
+            const eligibleTier1 = Math.min(l1User.ownedTier, order.tier);
+            const eligiblePkg1 = coursePackages.find(p => p.tier === eligibleTier1);
+            const commAmt1 = Math.round((eligiblePkg1 ? eligiblePkg1.price : order.amount) * l1Rate);
+
+            await db.collection("commissions").add({
+              beneficiaryId: l1Doc.id,
+              beneficiaryName: l1User.name,
+              beneficiaryMobile: l1User.mobile,
+              buyerName: buyer.name,
+              packageName: order.packageName,
+              level: 1,
+              amount: commAmt1,
+              status: "Pending",
+              createdAt: new Date().toISOString()
+            });
+          }
+
+          if (l1User.sponsorCode && l1User.sponsorCode !== masterCode) {
+            const l2Snap = await db.collection("users").where("myInviteCode", "==", l1User.sponsorCode).get();
+            if (!l2Snap.empty) {
+              const l2Doc = l2Snap.docs[0];
+              const l2User = l2Doc.data();
+
+              if (l2User.status === "Active" && (l2User.ownedTier || 0) >= 1) {
+                const eligibleTier2 = Math.min(l2User.ownedTier, order.tier);
+                const eligiblePkg2 = coursePackages.find(p => p.tier === eligibleTier2);
+                const commAmt2 = Math.round((eligiblePkg2 ? eligiblePkg2.price : order.amount) * l2Rate);
+
+                await db.collection("commissions").add({
+                  beneficiaryId: l2Doc.id,
+                  beneficiaryName: l2User.name,
+                  beneficiaryMobile: l2User.mobile,
+                  buyerName: buyer.name,
+                  packageName: order.packageName,
+                  level: 2,
+                  amount: commAmt2,
+                  status: "Pending",
+                  createdAt: new Date().toISOString()
+                });
+              }
+            }
+          }
+        }
+      }
+
+      showToast("Order approved & commissions credited!");
+      loadAdminData();
+    }
+
+    async function rejectOrder(orderId) {
+      if (!confirm("Reject this payment submission?")) return;
+      await db.collection("orders").doc(orderId).update({ status: "Rejected" });
+      showToast("Order rejected.");
+      loadAdminData();
+    }
+
+    async function markCommissionPaid(commId) {
+      const pinCheck = prompt("Enter 4-Digit Admin Action PIN to confirm payout:");
+      if (pinCheck !== appConfig.adminPin) {
+        showToast("Wrong 4-Digit PIN!");
+        return;
+      }
+      const payoutUtr = prompt("Enter Payout UTR / Reference Number:") || "PAID-BY-ADMIN";
+      await db.collection("commissions").doc(commId).update({
+        status: "Paid",
+        payoutUtr: payoutUtr,
+        paidAt: new Date().toISOString()
+      });
+      showToast("Commission marked as Paid!");
+      loadAdminData();
+    }
+
+    // Members Manager
+    async function loadAdminUsers() {
+      const snap = await db.collection("users").get();
+      const container = document.getElementById("adminUsersList");
+      if (snap.empty) {
+        container.innerHTML = '<p class="text-slate-400 py-3">No registered members yet.</p>';
+        return;
+      }
+      container.innerHTML = snap.docs.map(doc => {
+        const u = doc.data();
+        return `
+          <div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <p class="font-bold text-slate-900">${u.name} (${u.mobile}) — Code: <span class="text-emerald-600">${u.myInviteCode}</span></p>
+              <p class="text-slate-500">Email: ${u.email} | Sponsor: ${u.sponsorCode} | Plan: Tier ${u.ownedTier || 0} (${u.status})</p>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="adminResetUserPass('${doc.id}', '${u.name}')" class="px-2.5 py-1 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold rounded">
+                Reset Pass
+              </button>
+              <button onclick="adminToggleBlockUser('${doc.id}', ${!!u.blocked})" class="px-2.5 py-1 ${u.blocked ? 'bg-emerald-600 text-white' : 'bg-rose-100 text-rose-700'} font-bold rounded">
+                ${u.blocked ? 'Unblock' : 'Block'}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function adminResetUserPass(uid, name) {
+      const newPass = prompt(`Enter new password for ${name}:`);
+      if (!newPass || newPass.length < 6) {
+        showToast("Password must be at least 6 characters.");
+        return;
+      }
+      await db.collection("users").doc(uid).update({ password: newPass });
+      showToast(`Password updated for ${name}!`);
+    }
+
+    async function adminToggleBlockUser(uid, currentlyBlocked) {
+      await db.collection("users").doc(uid).update({ blocked: !currentlyBlocked });
+      showToast(currentlyBlocked ? "Member unblocked." : "Member blocked.");
+      loadAdminUsers();
+    }
+  </script>
+</body>
+</html>
