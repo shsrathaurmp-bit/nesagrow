@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NesaGrow</title>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #0f172a; color: #f8fafc; min-height: 100vh; padding-bottom: 48px; }
+    .container { max-width: 520px; margin: 32px auto; padding: 20px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 20px; margin-bottom: 16px; }
+    h1, h2 { margin-bottom: 10px; }
+    p.sub { color: #94a3b8; font-size: 14px; margin-bottom: 16px; line-height: 1.45; }
+    .btn { width: 100%; padding: 12px 16px; border: none; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; }
+    .btn-google { background: #ffffff; color: #0f172a; }
+    .btn-primary { background: #2563eb; color: #ffffff; margin-top: 8px; }
+    .btn-danger { background: #dc2626; color: #ffffff; width: auto; padding: 8px 14px; font-size: 13px; }
+    .btn-secondary { background: #334155; color: #f8fafc; width: auto; padding: 8px 14px; font-size: 13px; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .hidden { display: none !important; }
+    .status-msg { margin-top: 10px; font-size: 13px; color: #fbbf24; min-height: 18px; }
+    .badge { display: inline-block; background: #16a34a; color: #fff; font-size: 12px; padding: 3px 9px; border-radius: 999px; font-weight: 600; }
+
+    /* Mandatory Profile Modal */
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.88); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 999; }
+    .modal-box { width: 100%; max-width: 420px; background: #1e293b; border: 1px solid #475569; border-radius: 16px; padding: 22px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 13px; color: #cbd5e1; margin-bottom: 6px; }
+    .field input { width: 100%; padding: 11px 12px; border-radius: 9px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 15px; }
+    .error-text { color: #f87171; font-size: 13px; margin-top: 6px; min-height: 18px; }
+
+    /* Bottom Scrolling Ticker */
+    .ticker-wrap { position: fixed; bottom: 0; left: 0; right: 0; height: 38px; background: #020617; border-top: 1px solid #334155; overflow: hidden; display: flex; align-items: center; z-index: 500; }
+    .ticker-text { white-space: nowrap; padding-left: 100%; display: inline-block; font-size: 13px; color: #e2e8f0; animation: tickerMove 22s linear infinite; }
+    @keyframes tickerMove { 0% { transform: translateX(0); } 100% { transform: translateX(-100%); } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Login View -->
+    <div id="loginCard" class="card">
+      <h1>NesaGrow</h1>
+      <p class="sub">Sign in with your Google account to continue.</p>
+      <button id="googleSignInBtn" class="btn btn-google" type="button">Continue with Google</button>
+      <div id="loginStatus" class="status-msg"></div>
+    </div>
+
+    <!-- Dashboard View -->
+    <div id="dashboardCard" class="card hidden">
+      <div class="row" style="margin-bottom: 14px;">
+        <div>
+          <h2>Dashboard</h2>
+          <span class="badge">Google Verified</span>
+        </div>
+        <button id="logoutBtn" class="btn btn-danger" type="button">Logout</button>
+      </div>
+      <p class="sub" style="margin-bottom: 10px;">Your registered profile details:</p>
+      <div style="line-height: 1.8; font-size: 14px;">
+        <div><strong>Your Name:</strong> <span id="dashName">-</span></div>
+        <div><strong>Your Mobile Number:</strong> <span id="dashMobile">-</span></div>
+        <div><strong>Your Invite Code:</strong> <span id="dashInvite">-</span></div>
+        <div><strong>Email:</strong> <span id="dashEmail">-</span></div>
+      </div>
+
+      <!-- Admin Ticker Control (visible only for admin mobile 8127543535) -->
+      <div id="adminTickerBox" class="hidden" style="margin-top: 18px; padding-top: 14px; border-top: 1px solid #334155;">
+        <div class="field">
+          <label for="tickerInput">Bottom Notification Line (Admin 8127543535)</label>
+          <input id="tickerInput" type="text" placeholder="Enter notification message..." />
+        </div>
+        <button id="saveTickerBtn" class="btn btn-secondary" type="button">Update Bottom Line</button>
+        <div id="tickerStatus" class="status-msg"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mandatory Details Popup Modal -->
+  <div id="profileModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <h2>Complete Your Details</h2>
+      <p class="sub">Please fill in your details first to access your account.</p>
+      <form id="profileForm">
+        <div class="field">
+          <label for="inputMobile">Your Mobile Number</label>
+          <input id="inputMobile" type="tel" maxlength="10" placeholder="10-digit mobile number" required />
+        </div>
+        <div class="field">
+          <label for="inputName">Your Name</label>
+          <input id="inputName" type="text" placeholder="Enter your full name" required />
+        </div>
+        <div class="field">
+          <label for="inputInvite">Your Invite Code</label>
+          <input id="inputInvite" type="text" placeholder="Enter invite code" required />
+        </div>
+        <button type="submit" class="btn btn-primary">Save & Continue</button>
+        <div id="modalError" class="error-text"></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Bottom Scrolling Notification Bar -->
+  <div class="ticker-wrap">
+    <div id="tickerDisplay" class="ticker-text">Welcome to NesaGrow — Complete your profile and start growing.</div>
+  </div>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyCMI7sfdJvSoO5itES2Il_Q3w8GoHIroCA",
+      authDomain: "nexagrow-11435.firebaseapp.com",
+      projectId: "nexagrow-11435",
+      storageBucket: "nexagrow-11435.appspot.com",
+      messagingSenderId: "",
+      appId: ""
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    const ADMIN_MOBILE = "8127543535";
+    let currentUser = null;
+
+    const loginCard = document.getElementById("loginCard");
+    const dashboardCard = document.getElementById("dashboardCard");
+    const profileModal = document.getElementById("profileModal");
+    const loginStatus = document.getElementById("loginStatus");
+    const modalError = document.getElementById("modalError");
+
+    function loadTicker() {
+      db.collection("settings").doc("ticker").onSnapshot((doc) => {
+        if (doc.exists && doc.data().text) {
+          const txt = doc.data().text;
+          document.getElementById("tickerDisplay").textContent = txt;
+          const inputEl = document.getElementById("tickerInput");
+          if (inputEl && document.activeElement !== inputEl) {
+            inputEl.value = txt;
+          }
+        }
+      }, () => {});
+    }
+
+    loadTicker();
+
+    document.getElementById("googleSignInBtn").addEventListener("click", async () => {
+      loginStatus.textContent = "Opening Google sign-in...";
+      const provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      try {
+        await auth.signInWithPopup(provider);
+      } catch (err) {
+        if (err.code === "auth/popup-blocked") {
+          await auth.signInWithRedirect(provider);
+        } else {
+          loginStatus.textContent = err.message || "Google sign-in failed.";
+        }
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      await auth.signOut();
+    });
+
+    auth.onAuthStateChanged(async (user) => {
+      currentUser = user;
+      if (!user) {
+        loginCard.classList.remove("hidden");
+        dashboardCard.classList.add("hidden");
+        profileModal.classList.add("hidden");
+        loginStatus.textContent = "";
+        return;
+      }
+
+      loginCard.classList.add("hidden");
+      dashboardCard.classList.remove("hidden");
+      document.getElementById("dashEmail").textContent = user.email || "-";
+
+      const userRef = db.collection("users").doc(user.uid);
+      const snap = await userRef.get();
+      const data = snap.exists ? snap.data() : {};
+
+      const hasMobile = /^[6-9]\d{9}$/.test((data.mobile || "").trim());
+      const hasName = Boolean((data.name || "").trim());
+      const hasInvite = Boolean((data.inviteCode || "").trim());
+
+      if (!hasMobile || !hasName || !hasInvite) {
+        document.getElementById("inputMobile").value = data.mobile || "";
+        document.getElementById("inputName").value = data.name || user.displayName || "";
+        document.getElementById("inputInvite").value = data.inviteCode || "";
+        profileModal.classList.remove("hidden");
+      } else {
+        profileModal.classList.add("hidden");
+        renderDashboard(data, user.email);
+      }
+    });
+
+    document.getElementById("profileForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      modalError.textContent = "";
+
+      const mobile = document.getElementById("inputMobile").value.trim();
+      const name = document.getElementById("inputName").value.trim();
+      const inviteCode = document.getElementById("inputInvite").value.trim();
+
+      if (!/^[6-9]\d{9}$/.test(mobile)) {
+        modalError.textContent = "Please enter a valid 10-digit mobile number.";
+        return;
+      }
+      if (name.length < 2) {
+        modalError.textContent = "Please enter your name.";
+        return;
+      }
+      if (inviteCode.length < 2) {
+        modalError.textContent = "Please enter your invite code.";
+        return;
+      }
+
+      try {
+        const payload = {
+          uid: currentUser.uid,
+          email: currentUser.email || "",
+          mobile,
+          name,
+          inviteCode,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        };
+        await db.collection("users").doc(currentUser.uid).set(payload, { merge: true });
+        profileModal.classList.add("hidden");
+        renderDashboard(payload, currentUser.email);
+      } catch (err) {
+        modalError.textContent = err.message || "Could not save details.";
+      }
+    });
+
+    function renderDashboard(data, email) {
+      document.getElementById("dashName").textContent = data.name || "-";
+      document.getElementById("dashMobile").textContent = data.mobile || "-";
+      document.getElementById("dashInvite").textContent = data.inviteCode || "-";
+      document.getElementById("dashEmail").textContent = email || "-";
+
+      const adminBox = document.getElementById("adminTickerBox");
+      if (data.mobile === ADMIN_MOBILE) {
+        adminBox.classList.remove("hidden");
+      } else {
+        adminBox.classList.add("hidden");
+      }
+    }
+
+    document.getElementById("saveTickerBtn").addEventListener("click", async () => {
+      const text = document.getElementById("tickerInput").value.trim();
+      const statusEl = document.getElementById("tickerStatus");
+      if (!text) {
+        statusEl.textContent = "Please enter notification text.";
+        return;
+      }
+      try {
+        await db.collection("settings").doc("ticker").set({ text }, { merge: true });
+        statusEl.textContent = "Updated.";
+      } catch (err) {
+        statusEl.textContent = err.message || "Failed to update.";
+      }
+    });
+  </script>
+</body>
+</html>
